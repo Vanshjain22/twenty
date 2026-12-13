@@ -99,7 +99,8 @@ export const UploadExtension = Extension.create<
             }
 
             const files = Array.from(clipboardData.files).filter(
-              (file) => !allowedMimeTypes || allowedMimeTypes.includes(file.type),
+              (file) =>
+                !allowedMimeTypes || allowedMimeTypes.includes(file.type),
             );
 
             if (files.length === 0) {
