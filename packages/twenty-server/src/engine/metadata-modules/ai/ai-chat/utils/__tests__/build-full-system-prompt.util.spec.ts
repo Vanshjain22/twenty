@@ -7,6 +7,7 @@ import { type ToolIndexEntry } from 'src/engine/core-modules/tool-provider/types
 import { AI_CHAT_INSTRUCTION_SECTIONS } from 'src/engine/metadata-modules/ai/ai-chat/constants/ai-chat-instruction-sections.constant';
 import { buildFullSystemPrompt } from 'src/engine/metadata-modules/ai/ai-chat/utils/build-full-system-prompt.util';
 import { type ReferencedSkill } from 'src/engine/metadata-modules/ai/ai-chat/utils/build-referenced-skills-section.util';
+import { type FlatSkill } from 'src/engine/metadata-modules/flat-skill/types/flat-skill.type';
 
 const WORKSPACE_INSTRUCTIONS_DOCUMENT = JSON.stringify({
   type: 'doc',
@@ -63,6 +64,49 @@ const REFERENCED_SKILL: ReferencedSkill = {
 };
 
 describe('buildFullSystemPrompt', () => {
+  it.each([false, true])(
+    'only advertises file generation when code interpreter availability is %s',
+    (hasCodeInterpreter) => {
+      const codeInterpreter: ToolIndexEntry = {
+        name: 'code_interpreter',
+        label: 'Code interpreter',
+        description: 'Generate files',
+        category: ToolCategory.ACTION,
+        executionRef: { kind: 'static', toolId: 'code_interpreter' },
+      };
+      const fileSkillNames = [
+        'code-interpreter',
+        'xlsx',
+        'pdf',
+        'docx',
+        'pptx',
+      ];
+      const prompt = buildPromptText({
+        instructionSections: AI_CHAT_INSTRUCTION_SECTIONS,
+        toolCatalog: hasCodeInterpreter ? [codeInterpreter] : [],
+        skillCatalog: [...fileSkillNames, REFERENCED_SKILL.name].map(
+          (name) => ({ name, label: name }) as FlatSkill,
+        ),
+        referencedSkills: [
+          REFERENCED_SKILL,
+          { ...REFERENCED_SKILL, name: 'xlsx', label: 'Excel export' },
+        ],
+        preloadedTools: [],
+        userWorkspaceId: USER_WORKSPACE_ID,
+      });
+
+      expect(prompt).toContain('Always create a trigger first.');
+      expect(prompt).toContain('- \`workflow-building\`');
+
+      for (const name of fileSkillNames) {
+        expect(prompt.includes(`- \`${name}\``)).toBe(hasCodeInterpreter);
+      }
+
+      expect(prompt.includes('### Excel export')).toBe(hasCodeInterpreter);
+      expect(prompt.includes('For Excel exports')).toBe(hasCodeInterpreter);
+    },
+  );
+
   it('only adds component authoring guidance when preview is available', () => {
     const previewTool: ToolIndexEntry = {
       name: PREVIEW_FRONT_COMPONENT_TOOL_NAME,

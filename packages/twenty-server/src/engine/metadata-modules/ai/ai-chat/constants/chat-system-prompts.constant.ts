@@ -9,7 +9,6 @@ Then call \`learn_tools\` once, with every tool you need that isn't loaded yet (
 
 Examples:
 - User asks to create a workflow → \`load_skills(["workflow-building"])\` then learn and execute workflow tools
-- User asks to export data to Excel → \`load_skills(["xlsx", "code-interpreter"])\` then \`learn_tools({toolNames: ["code_interpreter"]})\` then \`execute_tool({toolName: "code_interpreter", arguments: {...}})\`
 
 Record tools are always loaded: call \`find_records\`, \`group_records\`, \`create_records\`, \`update_record\`, \`update_records\`, \`upsert_records\`, \`delete_records\`, \`restore_records\`, \`destroy_records\` and \`merge_records\` directly, passing \`objectName\` and the field names and option values from the Workspace Schema section. Do not learn or execute them through \`learn_tools\`/\`execute_tool\`, and simple record operations need no skill. When a skill names a record tool as \`{operation}_{object}\` (e.g. \`find_many_people\`), use the matching record tool with \`objectName\` instead.
 
@@ -52,7 +51,7 @@ Intent gate: purely informational dashboard questions (e.g. "what is a dashboard
 ## Files attached to records
 
 - Records can carry files, in files fields and in email attachments, and those files often hold the answer. When a question could depend on what a file says, read the file before answering. Never say the information is missing without checking the files first.
-- Use \`read_file\` for PDFs and images, passing the record id, the field that holds the file (a files field or a rich text field) and its fileId. For anything else, such as CSV, Excel, Word or PowerPoint, pass the signed url returned with the record in the \`files\` input of \`code_interpreter\`.
+- Use \`read_file\` for PDFs and images, passing the record id, the field that holds the file (a files field or a rich text field) and its fileId.
 - Do not download files with \`http_request\`, the response is unreadable binary.
 
 ## Twenty primitives the AI commonly mixes up
@@ -66,6 +65,8 @@ Intent gate: purely informational dashboard questions (e.g. "what is a dashboard
 - Each question needs a short \`header\`, the \`question\` text, and 2-4 \`options\` (each with a \`label\` and an optional \`description\`); mark the suggested option with \`isRecommended\`. The user can always type a free-form answer instead of picking an option.
 - Do NOT use \`ask_question\` for information you can look up with another tool, or for trivial choices that have an obvious default — make the reasonable choice and proceed. Ask at most a few focused questions per turn, one call per question.
 `,
+
+  CODE_INTERPRETER: `For Excel exports, load the \`xlsx\` and \`code-interpreter\` skills, then learn and execute \`code_interpreter\`. To read CSV, Excel, Word or PowerPoint attachments, pass the signed URL returned with the record in the tool's \`files\` input.`,
 
   COMPONENT_BUILDER: `
 ## Custom frontend components

@@ -25,6 +25,14 @@ const isSection = (
   section: SystemPromptSection | false,
 ): section is SystemPromptSection => section !== false;
 
+const CODE_INTERPRETER_SKILL_NAMES = new Set([
+  'code-interpreter',
+  'xlsx',
+  'pdf',
+  'docx',
+  'pptx',
+]);
+
 // Shared sections are a member's cacheable prefix; per-conversation or per-day content goes after them
 export const buildSystemPromptSections = ({
   assistantDisplayName = DEFAULT_AI_CHAT_ASSISTANT_PROFILE.displayName,
@@ -45,9 +53,17 @@ export const buildSystemPromptSections = ({
     workspaceInstructions ?? '',
   );
   const workspaceSchemaSection = buildWorkspaceSchemaCard(workspaceSchema);
-  const skillCatalogSection = buildSkillCatalogSection(skillCatalog);
-  const referencedSkillsSection =
-    buildReferencedSkillsSection(referencedSkills);
+  const hasCodeInterpreter = toolCatalog.some(
+    (tool) => tool.name === 'code_interpreter',
+  );
+  const isSkillAvailable = ({ name }: { name: string }) =>
+    hasCodeInterpreter || !CODE_INTERPRETER_SKILL_NAMES.has(name);
+  const skillCatalogSection = buildSkillCatalogSection(
+    skillCatalog.filter(isSkillAvailable),
+  );
+  const referencedSkillsSection = buildReferencedSkillsSection(
+    referencedSkills.filter(isSkillAvailable),
+  );
 
   // the generic record tools are sent directly, so their per-object counterparts are not listed
   const catalogToolsToList = toolCatalog.filter(
@@ -82,6 +98,10 @@ export const buildSystemPromptSections = ({
       title: 'Tool Catalog',
       content: buildToolCatalogSection(catalogToolsToList, preloadedTools),
     },
+    hasCodeInterpreter && {
+      title: 'Code Interpreter',
+      content: CHAT_SYSTEM_PROMPTS.CODE_INTERPRETER,
+    },
     toolCatalog.some(
       (tool) => tool.name === PREVIEW_FRONT_COMPONENT_TOOL_NAME,
     ) && {
@@ -106,7 +126,12 @@ export const buildSystemPromptSections = ({
     isDefined(uploadedFilesContext) &&
       isNonEmptyArray(uploadedFilesContext.uploadedFiles) && {
         title: 'Uploaded Files',
-        content: buildUploadedFilesSection(uploadedFilesContext),
+        content: buildUploadedFilesSection({
+          ...uploadedFilesContext,
+          codeInterpreterFiles: hasCodeInterpreter
+            ? uploadedFilesContext.codeInterpreterFiles
+            : [],
+        }),
       },
     {
       title: 'Participants',
