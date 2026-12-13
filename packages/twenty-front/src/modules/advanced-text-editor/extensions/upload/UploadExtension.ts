@@ -1,5 +1,6 @@
 import { type Editor, Extension } from '@tiptap/core';
-import { FileHandler } from '@tiptap/extension-file-handler';
+import { FileHandlePlugin } from '@tiptap/extension-file-handler';
+import { Plugin } from '@tiptap/pm/state';
 import { EMAIL_IMAGE_MIME_TYPES } from 'twenty-shared/constants';
 import { isDefined } from 'twenty-shared/utils';
 
@@ -16,7 +17,7 @@ declare module '@tiptap/core' {
 }
 
 export const UploadExtension = Extension.create<
-  AdvancedTextEditorExtensionContext,
+  AdvancedTextEditorExtensionContext & { preferEditablePaste?: boolean },
   AdvancedTextEditorExtensionContext
 >({
   name: 'upload',
@@ -37,12 +38,13 @@ export const UploadExtension = Extension.create<
     };
   },
 
-  addExtensions() {
+  addProseMirrorPlugins() {
     const {
       onImageUpload,
       onImageUploadError,
       onFileUpload,
       onFileUploadError,
+      preferEditablePaste,
     } = this.options;
 
     if (!isDefined(onImageUpload) && !isDefined(onFileUpload)) {
@@ -82,18 +84,53 @@ export const UploadExtension = Extension.create<
         }
       });
 
+    const allowedMimeTypes: string[] | undefined = isDefined(onFileUpload)
+      ? undefined
+      : [...EMAIL_IMAGE_MIME_TYPES];
+
     return [
-      FileHandler.configure({
-        allowedMimeTypes: isDefined(onFileUpload)
-          ? undefined
-          : [...EMAIL_IMAGE_MIME_TYPES],
-        consumePasteEvent: true,
-        onPaste: (editor, files) =>
-          insertUploadingFiles({
-            editor,
-            files,
-            pos: getPositionAfterCursorBlock(editor.state),
-          }),
+      new Plugin({
+        props: {
+          handlePaste: (view, event, slice) => {
+            const clipboardData = event.clipboardData;
+
+            if (!clipboardData?.files.length) {
+              return false;
+            }
+
+            const files = Array.from(clipboardData.files).filter(
+              (file) => !allowedMimeTypes || allowedMimeTypes.includes(file.type),
+            );
+
+            if (files.length === 0) {
+              return false;
+            }
+
+            // Word can include a bitmap of the same selection as its HTML.
+            if (
+              preferEditablePaste &&
+              files.every(isImageFile) &&
+              clipboardData.getData('text/html') &&
+              slice.content.textBetween(0, slice.content.size).trim()
+            ) {
+              return false;
+            }
+
+            event.preventDefault();
+            event.stopPropagation();
+            insertUploadingFiles({
+              editor: this.editor,
+              files,
+              pos: getPositionAfterCursorBlock(view.state),
+            });
+
+            return true;
+          },
+        },
+      }),
+      FileHandlePlugin({
+        editor: this.editor,
+        allowedMimeTypes,
         onDrop: (editor, files, pos) =>
           insertUploadingFiles({ editor, files, pos }),
       }),

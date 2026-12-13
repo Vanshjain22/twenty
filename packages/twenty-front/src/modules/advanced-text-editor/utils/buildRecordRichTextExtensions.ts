@@ -55,6 +55,7 @@ export const buildRecordRichTextExtensions = ({
   }),
   ResizableImage,
   UploadExtension.configure({
+    preferEditablePaste: true,
     onImageUpload,
     onImageUploadError,
     onFileUpload,
